@@ -1,0 +1,26 @@
+scenario:
+  tickets: 40               # min 30 (Theme 2)
+  situations: 10            # 8–12
+  near_miss_pairs: 2
+  change_events: 3
+  repeat_share_min: 0.6
+agents:
+  frontline: 4              # N
+  frontline_max_steps: 4
+  specialist_max_steps: 8
+retrieval:
+  k: 5                      # top-k for B1/M search
+  context_token_budget: 2500
+approval:
+  latency_tickets: 2        # approval available from the 2nd ticket after proposal
+concurrency:                # only for mode=concurrent (Phase 5b)
+  step_cost_min: 2
+  tool_cost_min: 1
+  claim_timeout_min: 30
+model:
+  temperature: 0
+  max_tokens: 800
+pricing:                    # reference price for "estimated cost", USD per 1M tokens
+  input: 0.10
+  cached_input: 0.025
+  output: 0.40

@@ -1,0 +1,24 @@
+# secrets
+.env
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# local caches and generated data
+.cache/
+data/
+results/runs/
+results/spike/

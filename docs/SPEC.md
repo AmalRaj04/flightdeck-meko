@@ -289,14 +289,14 @@ on ChangeOut c:
 ### 7.1 `MemoryBackend` → Meko tool mapping
 | Method | Meko MCP tool(s) | Notes |
 |---|---|---|
-| `create()` | `datapack_create(name)` | returns `datapack_id` |
-| `destroy()` | `datapack_delete(datapack_id)` | at teardown |
-| `upload_docs(docs)` | `knowledgebase_upload_document` → POST to the presigned URL → poll `knowledgebase_document_status` until `completed` | Poll every 2 s, timeout 300 s. Record indexing time per doc |
-| `add(text, agent_id, metadata)` | `memory_add(text, agent_id, run_id, metadata, datapack_id)` | Returns `memory_id` **[VERIFY return shape]** |
-| `promote(ids)` | `memory_promote(memory_ids, datapack_id)` | **[VERIFY non-interactive]**. Fallback ADR-05 |
-| `update(id, text, agent_id)` | `memory_update` | `agent_id` must match the writer |
-| `delete(id, agent_id)` | `memory_delete_by_id` | |
-| `search(query, k)` | `context_search(query, limit=k, force_source="auto")` | Use buckets: memory + knowledge_base. Conversations off in benchmark runs |
+| `create()` | `datapack_create(name, conversation_id, description)` | returns `datapack_id`. **Verified:** needs a `conversation_id` from an existing datapack (bootstrap conversation in the account default), then one `conversation_create(datapack_id=…)` per agent/ticket in the new pack |
+| `destroy()` | `datapack_delete(datapack_id, conversation_id)` | at teardown; contents are deleted in the background. A user's last datapack can't be deleted |
+| `upload_docs(docs)` | `knowledgebase_upload_document(filename, size, content_hash=sha256, content_head_base64)` → multipart POST (`fields` in order, file last) → poll `knowledgebase_document_status(document_key=key)` until `completed` | Poll every 5 s, timeout 300 s. **Verified:** small text doc `indexing → completed` in ≈9 s. Record indexing time per doc |
+| `add(text, agent_id, metadata)` | `memory_add(text, conversation_id, agent_id, metadata=json.dumps(...), datapack_id)` | **Verified:** returns `{"results":[{"id","memory","event":"ADD"}]}`; searchable in ≈2 s; `metadata` (a JSON **string**) comes back in hits. `run_id` here is trace-only; the memory is tagged with its `conversation_id` |
+| `promote(ids)` | `memory_promote(memory_ids, conversation_id, datapack_id)` | **Verified:** non-interactive, owner/maintainer only, one-way. The memory leaves mem0 for the datapack KB: gone from `memory_search`/`context_search`, **found only by `knowledgebase_search`** (hit has `metadata_filters.source="memory"`, `memory_id`, `agent_id`; our `metadata` is dropped). Listing: `memory_get_all(promoted=True)` |
+| `update(id, text, agent_id)` | `memory_update` | `agent_id` must match the writer. **Verified:** works on private memories; promoted ones return `memory_is_promoted` |
+| `delete(id, agent_id)` | `memory_delete_by_id` | Same: private ✅, promoted → `memory_is_promoted` |
+| `search(query, k)` | `context_search(query, limit=k, force_source="auto")` **+ (M/M-auto) `knowledgebase_search` for promoted fixes** | Use buckets: memory + knowledge_base. Conversations off in benchmark runs. **Verified:** `context_search`'s KB distance cutoff drops promoted memories (distance ≈1.0), so promoted fixes must come from `knowledgebase_search` hits with `source="memory"` — design settled in Phase 4. `memory_search(run_id=<conversation_id>)` filters by conversation; `agent_id` never filters |
 | `kb_search(query, k)` | `knowledgebase_search` | used by the `doc_search` tool |
 | `log_turn(...)` | `conversation_create` (once per ticket) + `conversation_add_message(input, output, reasoning, plan, metadata)` | Benchmark: **only the final turn per ticket** (ADR-09). Demo: every turn |
 | `track_tokens(conv, usage)` | `track_token_usage(conversation_id, name, input_tokens, output_tokens, total_tokens, model)` | Once per LLM call, M/B1 only |
